@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новости Осетии 24 — Агрегатор</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #f4f5f7; color: #18191c; line-height: 1.5; padding-bottom: 40px; }
+        
+        .site-header { background: #18191c; color: #fff; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+        .logo span { color: #e63946; }
+        
+        .osetia-main-wrap { max-width: 1200px; margin: 25px auto; padding: 0 20px; }
+
+        /* ПАНЕЛЬ ПОИСКА */
+        .search-panel { background: #fff; border-radius: 8px; padding: 24px; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); text-align: center; border-top: 4px solid #e63946; }
+        .search-panel h2 { margin-bottom: 15px; font-size: 22px; color: #18191c; }
+        .search-box { display: flex; gap: 10px; max-width: 600px; margin: 0 auto; }
+        .search-box input { flex: 1; padding: 12px 16px; border: 2px solid #d0d3d9; border-radius: 6px; font-size: 16px; outline: none; transition: border-color 0.2s; }
+        .search-box input:focus { border-color: #e63946; }
+        .search-box button { padding: 12px 24px; background: #e63946; color: #fff; border: none; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        .search-box button:hover { background: #b02a37; }
+        
+        /* ИНДИКАТОР ЗАГРУЗКИ */
+        .loader { display: none; text-align: center; padding: 40px; color: #8b8f98; }
+        .loader.active { display: block; }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #e63946; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* СЕТКА НОВОСТЕЙ */
+        .news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+        .news-card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.2s, box-shadow 0.2s; text-decoration: none; color: inherit; }
+        .news-card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+        .news-tag { display: inline-block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #e63946; background: #fde8ea; padding: 3px 8px; border-radius: 3px; margin-bottom: 12px; align-self: flex-start; }
+        .news-card h3 { margin: 0 0 10px 0; font-size: 17px; line-height: 1.4; color: #18191c; }
+        .news-card p { margin: 0 0 15px 0; font-size: 14px; color: #55585e; line-height: 1.5; flex-grow: 1; }
+        .news-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f0f0f0; padding-top: 12px; margin-top: auto; }
+        .news-time { font-size: 12px; color: #8b8f98; }
+        .news-source { font-size: 12px; color: #e63946; font-weight: 600; }
+
+        .status-text { text-align: center; font-size: 14px; color: #8b8f98; margin-bottom: 20px; }
+
+        @media (max-width: 500px) { .search-box { flex-direction: column; } }
+    </style>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="logo">НОВОСТИ ОСЕТИИ<span>24</span></div>
+    <nav class="header-nav" style="color:#8b8f98; font-size:14px;">Агрегатор новостей</nav>
+</header>
+
+<div class="osetia-main-wrap">
+
+  <!-- ПАНЕЛЬ ПОИСКА -->
+  <div class="search-panel">
+    <h2>Поиск новостей в реальном времени</h2>
+    <p style="color:#55585e; margin-bottom:20px; font-size:14px;">Введите запрос (например: «Владикавказ», «Транскам», «Спорт») или нажмите кнопку, чтобы загрузить свежие новости.</p>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Что ищем? (например, Северная Осетия)" value="Северная Осетия">
+      <button onclick="searchNews()">Искать</button>
+    </div>
+  </div>
+
+  <!-- ИНДИКАТОР -->
+  <div class="loader" id="loader">
+    <div class="spinner"></div>
+    <div>Ищем свежие новости...</div>
+  </div>
+
+  <!-- СТАТУС -->
+  <div class="status-text" id="statusText"></div>
+
+  <!-- СЕТКА -->
+  <div class="news-grid" id="newsGrid">
+    <!-- Сюда будут загружаться новости -->
+  </div>
+
+</div>
+
+<script>
+// =====================================================================
+// ВАШ РАБОЧИЙ ПРОКСИ НА CLOUDFLARE
+// =====================================================================
+const MY_PROXY_URL = "https://news-proxy.vladzioev0.workers.dev"; 
+
+// Форматирование даты
+function formatDate(dateString) {
+  if (!dateString) return "Недавно";
+  const date = new Date(dateString);
+  if (isNaN(date)) return "Недавно";
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+// Основная функция поиска
+async function searchNews() {
+  const query = document.getElementById('searchInput').value.trim();
+  const grid = document.getElementById('newsGrid');
+  const loader = document.getElementById('loader');
+  const status = document.getElementById('statusText');
+
+  if (!query) {
+    alert("Введите запрос для поиска!");
+    return;
+  }
+
+  grid.innerHTML = '';
+  loader.classList.add('active');
+  status.textContent = 'Подключаемся к новостным лентам...';
+
+  // Тайм-аут на случай зависания (10 секунд)
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000); 
+
+  try {
+    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=ru&gl=RU&ceid=RU:ru`;
+    // Используем ВАШ прокси
+    const proxyUrl = `${MY_PROXY_URL}/?url=${encodeURIComponent(rssUrl)}`;
+
+    const response = await fetch(proxyUrl, { signal: controller.signal });
+    clearTimeout(timeoutId);
+
+    if (!response.ok) throw new Error(`Ошибка прокси: HTTP ${response.status}`);
+
+    // Cloudflare Worker возвращает XML напрямую в виде текста
+    const xmlContent = await response.text();
+
+    if (!xmlContent || xmlContent.length < 50) {
+        throw new Error("Получен пустой ответ от прокси");
+    }
+
+    const parser = new DOMParser();
+    const xmlDoc = parser.parseFromString(xmlContent, "text/xml");
+    const items = xmlDoc.querySelectorAll("item");
+
+    loader.classList.remove('active');
+
+    if (items.length === 0) {
+      status.textContent = 'По вашему запросу ничего не найдено. Попробуйте другое слово.';
+      return;
+    }
+
+    status.textContent = `Найдено новостей: ${items.length}`;
+    let html = '';
+
+    for (let i = 0; i < Math.min(30, items.length); i++) {
+      const item = items[i];
+      const title = item.querySelector("title")?.textContent || "Без заголовка";
+      let link = item.querySelector("link")?.textContent || "#";
+      const pubDate = item.querySelector("pubDate")?.textContent || "";
+      let source = "Google News";
+      const sourceEl = item.querySelector("source");
+      if (sourceEl) source = sourceEl.textContent;
+
+      const description = item.querySelector("description")?.textContent || "";
+      const cleanDesc = description.replace(/<[^>]*>/g, '').trim().substring(0, 120) + '...';
+      const formattedDate = formatDate(pubDate);
+
+      html += `
+        <a href="${link}" target="_blank" class="news-card">
+          <div>
+            <span class="news-tag">${source}</span>
+            <h3>${title}</h3>
+            <p>${cleanDesc || "Нажмите, чтобы прочитать полностью."}</p>
+          </div>
+          <div class="news-footer">
+            <span class="news-time">${formattedDate}</span>
+            <span class="news-source">Читать →</span>
+          </div>
+        </a>
+      `;
+    }
+    grid.innerHTML = html;
+
+  } catch (error) {
+    clearTimeout(timeoutId);
+    console.error("Ошибка загрузки:", error);
+    loader.classList.remove('active');
+    
+    status.textContent = 'Не удалось загрузить новости.';
+    grid.innerHTML = `
+      <div style="text-align:center; padding:40px; color:#8b8f98; grid-column: 1/-1; background:#fff; border-radius:8px;">
+        <p style="font-size:16px; margin-bottom:10px;">😕 Новости не загрузились</p>
+        <p>Возможно, ваш Cloudflare Worker не развернут или ссылка в коде неверна.</p>
+        <p style="font-size:12px; margin-top:15px; color:#e63946;">Ошибка: ${error.message}</p>
+      </div>
+    `;
+  }
+}
+
+// Автоматический поиск при загрузке страницы
+document.addEventListener('DOMContentLoaded', () => {
+  searchNews();
+});
+</script>
+
+</body>
+</html>
